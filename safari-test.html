@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>PixelSentinel · Safari protection test</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1118;--panel:#131d27;--ink:#e8f3f7;--dim:#a8bdc9;--line:#2d4050;--accent:#78e1cf;--warn:#ffd28a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:680px;padding:28px 20px 56px;margin:auto}header{border-bottom:1px solid var(--line);padding:0 0 20px;margin-bottom:24px}.brand{color:var(--accent);font-weight:700;font-size:14px;letter-spacing:.04em}h1{font-size:clamp(1.75rem,7vw,2.5rem);line-height:1.13;letter-spacing:-.035em;margin:10px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}p{margin:0 0 12px}section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}.muted{color:var(--dim);font-size:.9rem}.notice{border-left:4px solid var(--warn);color:var(--warn)}ol{padding-left:1.5em;margin:0}li+li{margin-top:9px}label{display:flex;align-items:flex-start;gap:10px;margin:15px 0;color:var(--ink);cursor:pointer}input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}select,button{font:inherit;width:100%;border-radius:10px;padding:12px 14px;border:1px solid var(--line)}select{background:var(--bg);color:var(--ink);margin:5px 0 12px}button{background:var(--accent);color:#09231e;font-weight:700;min-height:48px}button:disabled{opacity:.42;cursor:not-allowed}.probe{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;border-top:1px solid var(--line);padding:12px 0;align-items:start}.probe:first-child{border-top:0}.endpoint{display:block;font-size:.83rem;overflow-wrap:anywhere;color:var(--dim)}.result{font-size:.82rem;font-weight:650;color:var(--dim);text-align:right;max-width:9em}.result[data-state=resolved]{color:var(--accent)}.result[data-state=rejected],.result[data-state=timeout]{color:var(--warn)}.status{color:var(--accent);margin-top:14px}.small{font-size:.88rem}code{overflow-wrap:anywhere}details summary{cursor:pointer;color:var(--accent);font-weight:600}.sr{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">PixelSentinel</div>
+  <h1>Safari protection test</h1>
+  <p class="muted">Build 1222 · Controlled comparison · Safari only</p>
+</header>
+<section class="notice" id="draftNotice">
+  <h2>Private approval preview</h2>
+  <p>This page has not been deployed or run against any live analytics endpoints. The request button is locked unless this exact page is hosted at the proposed, approved HTTPS test location.</p>
+</section>
+<section>
+  <h2>Test procedure</h2>
+  <ol>
+    <li>In iPhone Settings, check that you are testing your usual Safari profile. Keep all other Safari privacy settings and blockers unchanged.</li>
+    <li>Temporarily turn off only PixelSentinel Safari Protection. Close PixelSentinel. Open or reload this page in Safari, select <strong>Off</strong>, consent and run.</li>
+    <li>Take a screenshot of the results. Turn PixelSentinel Safari Protection back on, close the app, reload this page in Safari, select <strong>On</strong> and run again.</li>
+    <li>Compare the same endpoint rows. Leave PixelSentinel enabled after testing. If results disagree or the control fails, the result is inconclusive.</li>
+  </ol>
+</section>
+<section>
+  <h2>Run a test</h2>
+  <label for="phase" style="margin-bottom:0">Extension setting you verified in iOS</label>
+  <select id="phase"><option value="">Choose On or Off</option><option value="off">Off — baseline</option><option value="on">On — protection</option></select>
+  <p class="small">The page will attempt seven bare HTTPS GET requests to the exact collection endpoints covered by build 1222. There are no analytics events, tracking IDs, query parameters, cookies, request bodies or referring-page URLs intentionally added. The external servers can still receive ordinary connection and HTTP metadata, such as your IP address and browser headers. The hosting provider can also see ordinary page requests.</p>
+  <label><input id="consent" type="checkbox"><span>I understand and consent to these test requests. I am testing from Safari, not the ChatGPT preview.</span></label>
+  <button id="run" disabled>Run seven probes + control</button>
+  <p id="status" class="status" role="status" aria-live="polite">Not run. No requests initiated.</p>
+</section>
+<section>
+  <h2>Results</h2>
+  <div id="rows"></div>
+  <p class="muted" style="margin-top:12px">Resolved means Safari's fetch promise completed; the cross-origin response is opaque and its HTTP status is not visible. Rejected can mean a content blocker or another network/browser failure. Timeout is inconclusive. A successful control is necessary but not sufficient.</p>
+</section>
+<section>
+  <h2>How to interpret the comparison</h2>
+  <p><strong>Evidence consistent with blocking:</strong> the matching endpoint resolves with PixelSentinel off, rejects with it on, and the same-origin control resolves in both rounds. Repeat if needed, with settings unchanged otherwise.</p>
+  <p><strong>Inconclusive:</strong> failed control, rejection in both rounds, timeout, or anything inconsistent. A failed baseline cannot establish that PixelSentinel blocked that request.</p>
+  <p><strong>No blocking observed:</strong> the same endpoint resolves both off and on. Check the profile and any site exception before diagnosing an implementation defect.</p>
+  <p class="muted">Results are displayed only in this tab and are not uploaded or persisted by this page. This is a narrow differential test, not proof of device-wide protection or a measurement of browsing activity.</p>
+</section>
+</main>
+<script>
+'use strict';
+const APPROVED_ORIGIN = 'https://johnsritharan28-boop.github.io';
+const APPROVED_PATH = '/pixelsentinel-support/safari-test.html';
+const endpoints = Object.freeze([
+ ['Google Analytics','https://google-analytics.com/g/collect'],
+ ['Google Analytics','https://www.google-analytics.com/g/collect'],
+ ['Google Analytics','https://analytics.google.com/g/collect'],
+ ['Google measurement','https://www.google-analytics.com/mp/collect'],
+ ['Google measurement','https://region1.google-analytics.com/mp/collect'],
+ ['Microsoft Clarity','https://www.clarity.ms/collect'],
+ ['Microsoft Clarity','https://d.clarity.ms/collect']
+]);
+function isApprovedLocation(loc) {
+ return loc.origin === APPROVED_ORIGIN && loc.pathname === APPROVED_PATH && !loc.search && !loc.hash;
+}
+function stateLabel(state) {
+ return ({ idle:'Not run', running:'Testing…', resolved:'Resolved', rejected:'Rejected', timeout:'Timed out' })[state];
+}
+async function probe(url, sameOrigin, fetchImpl=fetch, maxMs=9000) {
+ const controller = new AbortController();
+ let timer;
+ try {
+   const result = await Promise.race([
+     Promise.resolve().then(() => fetchImpl(url,{
+       method:'GET',mode:sameOrigin?'same-origin':'no-cors',credentials:'omit',
+       cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+     })).then(()=> 'resolved', ()=> 'rejected'),
+     new Promise(resolve=>{timer=setTimeout(()=>{resolve('timeout');controller.abort()},maxMs)})
+   ]);
+   return result;
+ } finally {clearTimeout(timer)}
+}
+const phase=document.getElementById('phase');
+const consent=document.getElementById('consent');
+const run=document.getElementById('run');
+const status=document.getElementById('status');
+const rows=document.getElementById('rows');
+const approved=isApprovedLocation(location);
+let running=false;
+const probes=[['Same-origin control',approved?location.origin+location.pathname:'This test page',true],...endpoints.map(e=>[...e,false])];
+const results=probes.map(([name,url])=>{
+ const row=document.createElement('div');row.className='probe';
+ const label=document.createElement('div'); label.textContent=name;
+ const sub=document.createElement('span');sub.className='endpoint';sub.textContent=url;label.append(sub);
+ const result=document.createElement('span');result.className='result';result.dataset.state='idle';
+ result.textContent=stateLabel('idle');row.append(label,result);rows.append(row);return result;
+});
+function setState(el,state){el.dataset.state=state;el.textContent=stateLabel(state)}
+function sync(){run.disabled=!approved||running||!consent.checked||!phase.value;phase.disabled=running;consent.disabled=running}
+phase.addEventListener('change',sync);consent.addEventListener('change',sync);
+if(approved) document.getElementById('draftNotice').hidden=true;
+run.addEventListener('click',async()=>{
+ if(!approved||running||!consent.checked||!phase.value)return;
+ running=true;sync();const chosen=phase.value;status.textContent='Testing with extension '+chosen.toUpperCase()+' (user-reported)…';
+ results.forEach(el=>setState(el,'running'));
+ const states=await Promise.all(probes.map(async ([,url,same],i)=>{
+   const state=await probe(url,same);setState(results[i],state);return state;
+ }));
+ status.textContent='Finished · extension '+chosen.toUpperCase()+' (user-reported) · '+(states[0]==='resolved'?'control resolved; compare with the other round.':'control did not resolve; this round is inconclusive.');
+ running=false;consent.checked=false;sync();
+});
+sync();
+</script>
+</body>
+</html>
