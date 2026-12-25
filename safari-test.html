@@ -16,18 +16,20 @@
 <header>
   <div class="brand">PixelSentinel</div>
   <h1>Safari protection test</h1>
-  <p class="muted">Build 1222 · Controlled comparison · Safari only</p>
+  <p class="muted">Build 1222 · Test page v2 · Safari only</p>
 </header>
 <section class="notice" id="draftNotice">
-  <h2>Private approval preview</h2>
-  <p>This page has not been deployed or run against any live analytics endpoints. The request button is locked unless this exact page is hosted at the proposed, approved HTTPS test location.</p>
+  <h2>Test unavailable at this address</h2>
+  <p>For safety, the test can run only on the approved HTTPS test page. Open the official page directly in Safari:</p>
+  <p><a style="color:var(--accent);overflow-wrap:anywhere" href="https://johnsritharan28-boop.github.io/pixelsentinel-support/safari-test.html">Open official test page</a></p>
+  <p class="small" id="locationCheck">Checking page location…</p>
 </section>
 <section>
   <h2>Test procedure</h2>
   <ol>
     <li>In iPhone Settings, check that you are testing your usual Safari profile. Keep all other Safari privacy settings and blockers unchanged.</li>
-    <li>Temporarily turn off only PixelSentinel Safari Protection. Close PixelSentinel. Open or reload this page in Safari, select <strong>Off</strong>, consent and run.</li>
-    <li>Take a screenshot of the results. Turn PixelSentinel Safari Protection back on, close the app, reload this page in Safari, select <strong>On</strong> and run again.</li>
+    <li>Close PixelSentinel. Keep its Safari extension in its current setting. On this page, select <strong>On</strong> if the extension is on, or <strong>Off</strong> if it is off. Read the consent notice and run if you agree.</li>
+    <li>Take a screenshot of the results. For the comparison, switch only PixelSentinel Safari Protection to the opposite setting, close the app, reload this page in Safari and repeat with the matching setting. Restore the extension to On immediately after the test.</li>
     <li>Compare the same endpoint rows. Leave PixelSentinel enabled after testing. If results disagree or the control fails, the result is inconclusive.</li>
   </ol>
 </section>
@@ -67,7 +69,10 @@ const endpoints = Object.freeze([
  ['Microsoft Clarity','https://d.clarity.ms/collect']
 ]);
 function isApprovedLocation(loc) {
- return loc.origin === APPROVED_ORIGIN && loc.pathname === APPROVED_PATH && !loc.search && !loc.hash;
+ // Safari or a link opener may add query parameters or a fragment. They do not
+ // change the verified HTTPS host/path and are never forwarded by the probes.
+ return loc.protocol === 'https:' && loc.hostname.toLowerCase() === 'johnsritharan28-boop.github.io' &&
+   (loc.port === '' || loc.port === '443') && loc.pathname === APPROVED_PATH;
 }
 function stateLabel(state) {
  return ({ idle:'Not run', running:'Testing…', resolved:'Resolved', rejected:'Rejected', timeout:'Timed out' })[state];
@@ -93,7 +98,7 @@ const status=document.getElementById('status');
 const rows=document.getElementById('rows');
 const approved=isApprovedLocation(location);
 let running=false;
-const probes=[['Same-origin control',approved?location.origin+location.pathname:'This test page',true],...endpoints.map(e=>[...e,false])];
+const probes=[['Same-origin control',approved?APPROVED_ORIGIN+APPROVED_PATH:'This test page',true],...endpoints.map(e=>[...e,false])];
 const results=probes.map(([name,url])=>{
  const row=document.createElement('div');row.className='probe';
  const label=document.createElement('div'); label.textContent=name;
@@ -104,7 +109,14 @@ const results=probes.map(([name,url])=>{
 function setState(el,state){el.dataset.state=state;el.textContent=stateLabel(state)}
 function sync(){run.disabled=!approved||running||!consent.checked||!phase.value;phase.disabled=running;consent.disabled=running}
 phase.addEventListener('change',sync);consent.addEventListener('change',sync);
-if(approved) document.getElementById('draftNotice').hidden=true;
+if(approved) {
+ document.getElementById('draftNotice').hidden=true;
+ status.textContent='Ready. Choose On or Off and consent to run. No test requests initiated.';
+} else {
+ const checks = [location.protocol === 'https:' ? 'HTTPS OK' : 'HTTPS mismatch', location.hostname.toLowerCase() === 'johnsritharan28-boop.github.io' ? 'host OK' : 'host mismatch', location.pathname === APPROVED_PATH ? 'path OK' : 'path mismatch', (location.port === '' || location.port === '443') ? 'port OK' : 'port mismatch'];
+ document.getElementById('locationCheck').textContent=checks.join(' · ')+'. No test requests initiated.';
+ status.textContent='Locked. No test requests initiated.';
+}
 run.addEventListener('click',async()=>{
  if(!approved||running||!consent.checked||!phase.value)return;
  running=true;sync();const chosen=phase.value;status.textContent='Testing with extension '+chosen.toUpperCase()+' (user-reported)…';
